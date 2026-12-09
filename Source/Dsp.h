@@ -9,6 +9,8 @@
 #include <cstring>
 #include <vector>
 
+#include "TablesVco.h"
+
 namespace gm
 {
 constexpr float pi = 3.14159265358979f;
@@ -32,53 +34,85 @@ inline float polyBlep (float t, float dt)
 
 enum class Wave { Triangle, Saw, Square, Narrow };
 
-// Oscillateur à accumulateur de phase, scie et impulsions corrigées en PolyBLEP.
+// Oscillateur à accumulateur de phase.
 //
-// Scie arrondie (2026-11-30) : d'après la seule mesure publiée d'une scie de cette famille
-// d'oscillateurs (Pekonen, Lazzarini, Timoney, Kleimola et Välimäki, EURASIP JASP 2011 : 47 scies,
-// 86 Hz à 8,3 kHz ; détail dans le papier de recherche) : la montée est un demi-cosinus et la remise
-// à zéro dure une fraction de la période.
-// Leur modèle par distorsion de phase : y = −cos φ, φ de 0 à π sur la fraction P de la période,
-// de π à 2π sur le reste, avec P = 0,9924 − 2,151e-5 · f0 (ajusté sous 4 kHz ; au-dessus, la remise
-// plus lente limite le repliement, voulu par les auteurs). Même crête qu'avant (10 V crête à crête,
-// d'après le manuel), plus d'énergie (forme plus ronde) : le mélangeur sature un peu plus tôt.
-// Le carré et l'impulsion, tirés de la scie par un comparateur, gardent leurs fronts francs ; le
-// triangle reste tel quel, faute de mesure.
+// Deux jeux de formes partagent l'accumulateur :
+// - Formes du circuit (circuit = true, Grand-mère depuis la 0.5) : triangle et scie lus dans des tables
+//   tirées de la simulation SPICE de l'oscillateur d'origine, au composant près (docs/spice/simvco.py,
+//   simvco_tables.py et tablesvco.py ; relevé dans docs/releve-vco.md). Une table par octave, limitée
+//   sous 20 kHz, fondue avec la suivante selon la fréquence : la forme s'arrondit dans l'aigu comme
+//   celle du circuit (C59 ralentit la chute de la scie, l'OTA arrondit les pointes). Carré et impulsion :
+//   comparateur à hystérésis U55-D, fronts francs (PolyBLEP), niveau et rapport cyclique du circuit,
+//   puis le couplage C58 (passe-haut d'environ 7,8 Hz) qui penche les plateaux. Le signe est celui
+//   d'après le mélangeur d'origine, qui inverse (la scie monte).
+// - Formes idéales (circuit = false, Reine Mère) : triangle mathématique, scie et impulsions PolyBLEP.
 struct Osc
 {
     float phase = 0.0f, dt = 0.0f;
     bool wrapped = false;
-    bool scieArrondie = false; // Grand-mère l'active ; Reine Mère (même Dsp.h) reste telle quelle
-    float pv = 0.99f; // fraction montante de la scie arrondie, à poser avec pekonen (f0)
+    bool circuit = false;  // Grand-mère : formes du circuit ; Reine Mère (même Dsp.h) : formes idéales
+    float f0 = 440.0f;     // fréquence jouée, pour choisir la table (formes du circuit)
+    float hpX = 0.0f, hpY = 0.0f; // couplage C58 des impulsions (formes du circuit)
 
-    static float pekonen (float f0) { return std::clamp (0.9924f - 2.151e-5f * f0, 0.6f, 0.9924f); }
-
-    float tick (Wave w, float pwmOffset)
+    static float lisTable (const float (&t)[vco::nbTables][vco::tableSize], float f, float ph)
     {
-        float out = 0.0f;
+        const float x = std::clamp (std::log2 (std::max (f, 1.0f) / vco::freqBase), 0.0f,
+                                    (float) (vco::nbTables - 1));
+        const int i = std::min ((int) x, vco::nbTables - 2);
+        const float fr = x - (float) i;
+        const float p = ph * (float) vco::tableSize;
+        const int k = (int) p % vco::tableSize, k1 = (k + 1) % vco::tableSize;
+        const float u = p - std::floor (p);
+        const float a = t[i][k] + u * (t[i][k1] - t[i][k]);
+        const float b = t[i + 1][k] + u * (t[i + 1][k1] - t[i + 1][k]);
+        return a + fr * (b - a);
+    }
+
+    float formeCircuit (Wave w, float pwmOffset)
+    {
+        if (w == Wave::Triangle) return lisTable (vco::tri, f0, phase);
+        if (w == Wave::Saw)      return lisTable (vco::saw, f0, phase);
+        const bool carre = (w == Wave::Square);
+        const float h = 0.5f * (carre ? vco::carreCrete : vco::etroitCrete);
+        const float bas = std::clamp ((carre ? vco::carreBas : vco::etroitBas) + pwmOffset, 0.03f, 0.97f);
+        // bas d'abord, puis haut
+        float p = phase < bas ? 1.0f : -1.0f;
+        p += polyBlep (phase, dt);
+        float t2 = phase - bas; if (t2 < 0.0f) t2 += 1.0f;
+        p -= polyBlep (t2, dt);
+        const float x = -h * p;
+        // passe-haut d'un pôle : C58 vers l'entrée du mélangeur
+        const float fsInt = dt > 0.0f ? f0 / dt : 192000.0f;
+        const float r = std::exp (-2.0f * pi * vco::couplageHz / fsInt);
+        hpY = r * (hpY + x - hpX);
+        hpX = x;
+        return hpY;
+    }
+
+    float formeIdeale (Wave w, float pwmOffset) const
+    {
         switch (w)
         {
-            case Wave::Triangle: out = 1.0f - 4.0f * std::abs (phase - 0.5f); break;
-            case Wave::Saw:
-                if (scieArrondie)
-                    out = phase < pv ? -std::cos (pi * phase / pv)
-                                     : std::cos (pi * (phase - pv) / (1.0f - pv)); // −cos (π + …)
-                else
-                    out = 2.0f * phase - 1.0f - polyBlep (phase, dt);
-                break;
+            case Wave::Triangle: return 1.0f - 4.0f * std::abs (phase - 0.5f);
+            case Wave::Saw:      return 2.0f * phase - 1.0f - polyBlep (phase, dt);
             case Wave::Square:
             case Wave::Narrow:
             {
-                const float base = (w == Wave::Square) ? 0.5f : 0.17f; // ~16-18 % (mesure publiée)
+                const float base = (w == Wave::Square) ? 0.5f : 0.17f;
                 const float pw = std::clamp (base + pwmOffset, 0.03f, 0.97f);
-                out = phase < pw ? 1.0f : -1.0f;
+                float out = phase < pw ? 1.0f : -1.0f;
                 out += polyBlep (phase, dt);
                 float t2 = phase - pw; if (t2 < 0.0f) t2 += 1.0f;
                 out -= polyBlep (t2, dt);
-                out -= 2.0f * pw - 1.0f; // retire la composante continue
-                break;
+                return out - (2.0f * pw - 1.0f); // retire la composante continue
             }
         }
+        return 0.0f;
+    }
+
+    float tick (Wave w, float pwmOffset)
+    {
+        const float out = circuit ? formeCircuit (w, pwmOffset) : formeIdeale (w, pwmOffset);
         phase += dt;
         wrapped = phase >= 1.0f;
         if (wrapped) phase -= 1.0f;

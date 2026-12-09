@@ -1160,9 +1160,10 @@ void Panel::sw (const char* id, float x, float y)
 Panel::~Panel()
 {
     proc.uiBend = 0.0f;
-    if (keyboard.isMouseButtonDown (true))
-        for (int n = 0; n < 128; ++n)
-            if (proc.keyboardState.isNoteOn (1, n)) proc.keyboardState.noteOff (1, n, 0.0f);
+    // changer de canal fait relâcher par le clavier les seules touches qu'il tient (souris), pas les
+    // notes venues de l'hôte (resetAnyKeysInUse est privé)
+    const int canal = keyboard.getMidiChannel();
+    keyboard.setMidiChannel (canal == 16 ? 15 : canal + 1);
 }
 
 void Panel::timerCallback()

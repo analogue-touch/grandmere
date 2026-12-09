@@ -280,10 +280,10 @@ void GrandmereProcessor::setCables (const std::vector<Cable>& cables)
     juce::StringArray tokens;
     for (auto& [s, d] : cables)
         tokens.add (juce::String (s) + "-" + juce::String (d));
-    {
-        const juce::ScopedLock sl (etatLock);
-        apvts.state.setProperty (cablesId, tokens.joinIntoString (","), nullptr);
-    }
+    // routage poussé sous le verrou : un rechargement d'état sur un autre fil ne peut pas s'intercaler
+    // entre l'écriture et le routage (le moteur jouerait d'autres câbles que ceux affichés)
+    const juce::ScopedLock sl (etatLock);
+    apvts.state.setProperty (cablesId, tokens.joinIntoString (","), nullptr);
     pushRouting (cables);
 }
 
@@ -349,7 +349,7 @@ void GrandmereProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     kbRelease = 0.0f;
     envGate = lfoSyncHigh = false; // la porte du clavier reste ce qu'elle est : l'enveloppe repartira
     vca902.loi = vcaLoi;
-    osc1.scieArrondie = osc2.scieArrondie = scieArrondie;
+    osc1.circuit = osc2.circuit = true; // formes tirées du SPICE de l'oscillateur d'origine
     vca902.reset();
     smooth = 1.0f - std::exp (-1.0f / (0.005f * fs));
     coefOct = std::numeric_limits<float>::quiet_NaN(); // la fréquence interne a pu changer
@@ -575,8 +575,8 @@ void GrandmereProcessor::renderVoice (float* dryOut, float* revOut, int n)
         f2 *= std::max (0.0f, 1.0f + fm / 5.0f);
         osc1.dt = std::min (f1 / fs, 0.45f);
         osc2.dt = std::clamp (f2 / fs, 0.0f, 0.45f);
-        osc1.pv = gm::Osc::pekonen (f1);
-        osc2.pv = gm::Osc::pekonen (f2);
+        osc1.f0 = f1;
+        osc2.f0 = f2;
 
         const float pwm = lfoOut * pwDepth;
         const float a1 = osc1.tick (w1, pwm + 0.09f * ins[Osc1PwmIn]);

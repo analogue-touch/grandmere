@@ -71,8 +71,6 @@ public:
     // (inverseur) : c'est TOUTE la sortie qui est inversée, pas le mouillé seul. (Inverser le mouillé seul,
     // le 2026-11-30 au matin, creusait le fondamental et décalait la hauteur perçue d'environ −10 cents.)
     bool ressortInverse = true;
-    // Scie des oscillateurs : montée en demi-cosinus et remise à zéro finie (Pekonen 2011)
-    bool scieArrondie = true;
     int programme = 0;
 
     // Préréglages de l'utilisateur : un fichier par patch (boutons + câbles, sans les séquences ni

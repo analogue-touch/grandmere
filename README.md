@@ -1,64 +1,72 @@
 # Grand-mère
 
-Un synthétiseur semi-modulaire monophonique au format VST3, refait d'après un classique de
-l'analogique : ses modules, son câblage interne, ses 35 prises de patch, son arpégiateur, son
-séquenceur et sa réverbe à ressort.
+A free semi-modular synthesizer plugin (VST3, Windows), rebuilt after a classic analog synth. I made it
+because I wanted to play that instrument without owning it, and to understand how it works.
 
-Il est gratuit et ses sources sont ouvertes. Il fait partie de la collection **Analogue Touch**
-(https://analogue-touch.github.io).
+![The Grand-mère front panel](images/facade.png)
 
-> **Version bêta.** Le son est arrêté, mais la façade peut encore bouger. Si tu tombes sur un défaut,
-> ouvre un ticket sur ce dépôt.
+It is monophonic, with 35 patch points you cable with the mouse, an arpeggiator, a sequencer and a
+spring reverb. It is part of **Analogue Touch**, a small collection of plugins I make:
+https://analogue-touch.github.io
 
-## Ce qu'il y a dedans
+> **This is a beta.** The sound is settled, but the front panel may still change. If something is
+> wrong, please [open an issue](https://github.com/analogue-touch/grandmere/issues/new/choose).
 
-- **Deux oscillateurs.** Quatre formes d'onde, synchro, modulation de fréquence linéaire. La dent de
-  scie est arrondie comme celle de la machine.
-- **Un mélangeur qui sature** comme le circuit à transistors d'origine : linéaire, puis une butée
-  franche, plus haute en positif qu'en négatif.
-- **Un filtre en échelle 4 pôles** tiré du schéma, transistor par transistor, et vérifié face à une
-  simulation SPICE du circuit.
-- **Une enveloppe ADSR à condensateur et un VCA à paires différentielles.** Tous deux suivent les
-  schémas des modules dont la machine descend.
-- **Une réverbe à ressort**, un LFO avec échantillonneur-bloqueur, un passe-haut, un atténuateur et
-  un multiple.
-- **Les 35 prises de la façade**, qu'on câble à la souris. Un clic sur une entrée déjà branchée
-  reprend le câble ; un double-clic le retire.
-- **L'arpégiateur et le séquenceur.** Ils se calent sur le tempo de l'hôte, avec trois séquences
-  de 256 pas enregistrées dans le projet.
-- **Des préréglages.** Dix sont fournis, et tu enregistres les tiens avec ses boutons et ses câbles.
+## Download and install (Windows, 64-bit)
 
-Tout le travail de recherche est décrit dans [docs/recherche.md](docs/recherche.md) : les circuits,
-les mesures, les choix faits à l'écoute et ce qui reste incertain.
+1. Download `Grandmere-0.1-beta-windows-x64.zip` from the
+   [Releases page](https://github.com/analogue-touch/grandmere/releases) and unzip it.
+2. Copy the **`Grandmere.vst3` folder** (the whole folder, not just what is inside) to one of these:
+   - **No admin rights needed:** `%LOCALAPPDATA%\Programs\Common\VST3\` (paste that into the Explorer
+     address bar; create the folders if they don't exist).
+   - **For all users:** `C:\Program Files\Common Files\VST3\` (Windows will ask for admin rights).
+3. Restart your music software, or ask it to rescan plugins. Grand-mère shows up as an instrument,
+   under "Analogue Touch".
 
-## Installer (Windows, 64 bits)
+Notes:
+- Many hosts scan the first folder, but not all of them. If yours doesn't, add that folder in its
+  plugin settings, or use the second one.
+- If your host won't let you replace the file, close it first: it locks the plugin while it is loaded.
+- The plugin is not code-signed. If Windows SmartScreen or your antivirus complains, right-click the
+  zip, open Properties and tick **Unblock** before unzipping. The SHA-256 of each zip is in the
+  release notes, so you can check what you downloaded.
+- A Mac version will come later.
 
-1. Télécharge `Grandmere.vst3` depuis la page des versions de ce dépôt.
-2. Copie-le dans `C:\Program Files\Common Files\VST3\`.
-3. Relance ton logiciel de musique, ou demande-lui de rechercher de nouveaux plugins.
-4. Grand-mère apparaît parmi les instruments, sous « Analogue Touch ».
+## What's inside
 
-Si l'hôte refuse de remplacer le fichier, ferme-le avant de copier : il verrouille le plugin
-tant qu'il est chargé.
+- **Two oscillators.** Four waveforms, sync, linear frequency modulation. The sawtooth is rounded
+  the way the original's is.
+- **A mixer that saturates**, like the original transistor circuit: linear, then a hard stop that sits
+  higher on the positive side than on the negative one.
+- **A 4-pole ladder filter** built from the schematic, transistor by transistor, and checked against a
+  SPICE simulation of the circuit.
+- **A capacitor-based ADSR envelope and a differential-pair VCA**, both following the schematics of
+  the modules the instrument descends from.
+- **A spring reverb**, an LFO with sample-and-hold, a high-pass filter, an attenuator and a multiple.
+- **All 35 jacks of the panel**, cabled with the mouse. Click a plugged input to pick the cable up
+  again; double-click to remove it.
+- **An arpeggiator and a sequencer** that follow the host tempo, with three 256-step sequences saved
+  in your project.
+- **Presets.** Ten come with it, and you can save your own with all the knobs and cables.
 
-Une version pour Mac viendra plus tard.
+All the research is written up in [docs/](docs/README.md): the circuits, the measurements, the choices
+I made by ear, and what is still uncertain.
 
-## Préréglages
+## Presets
 
-Clique sur le scotch **PRÉRÉGLAGES** de la façade, dans la main gauche :
+Click the **PRÉRÉGLAGES** (presets) tape on the panel, in the left-hand section:
 
-- **Enregistrer le patch…** garde tous les boutons et tous les câbles sous le nom de ton choix ;
-- **Mes préréglages** liste les tiens ;
-- **Ouvrir le dossier** ouvre `Documents\Analogue Touch\Grand-mère\Préréglages`.
+- **Enregistrer le patch…** saves every knob and cable under the name you choose;
+- **Mes préréglages** lists yours;
+- **Ouvrir le dossier** opens `Documents\Analogue Touch\Grand-mère\Préréglages`.
 
-Chaque préréglage est un petit fichier `.grandmere` en texte lisible, que tu peux partager. Les
-séquences de l'arpégiateur et les touches PLAY et HOLD n'en font pas partie : elles restent dans le
-projet.
+A preset is a small readable text file ending in `.grandmere`, and you can share it. The arpeggiator
+and sequencer steps, and the PLAY and HOLD keys, are not part of it: they stay in the project.
 
-## Compiler
+## Build from source
 
-Il faut CMake 3.22 ou plus récent et un compilateur C++17. Sous Windows, ce sont les Build Tools de
-Visual Studio 2022.
+You need CMake 3.22 or newer and a C++17 compiler. On Windows, that means the Visual Studio 2022
+Build Tools.
 
 ```
 git clone --recursive https://github.com/analogue-touch/grandmere.git
@@ -67,31 +75,46 @@ cmake -S . -B build -G "Visual Studio 17 2022" -A x64
 cmake --build build --config Release --target Grandmere_VST3 GrandmereRender
 ```
 
-JUCE 8.0.4 est inclus comme sous-module, dans `JUCE/`.
+JUCE 8.0.4 comes as a submodule, in `JUCE/`. The plugin ends up under
+`build\Grandmere_artefacts\Release\VST3\`.
 
-### Outils
+### Tools
 
-- **`GrandmereRender <dossier>`** fait jouer le plugin sans hôte. Il écrit une série de scénarios en
-  WAV (basse, résonance, synchro, ressort, arpège…) et des captures de la façade. Deux variantes :
-  - `GrandmereRender --prereglages <dossier>` rend une phrase par préréglage d'usine. Il vérifie
-    aussi qu'un patch enregistré revient identique, et que des fichiers piégés, une boucle de patch
-    qui s'emballe et un projet abîmé ne cassent rien ;
-  - `GrandmereRender --calage` contrôle le filtre face au circuit simulé.
-- **`GrandmereBancUI`** chronomètre le dessin de la façade.
-- **`docs/spice/`** contient les simulations SPICE des circuits d'origine (ngspice 47).
+- **`GrandmereRender <folder>`** plays the plugin without a host. It writes a series of scenarios as
+  WAV files (bass, resonance, sync, spring, arpeggio…) and screenshots of the panel. Two variants:
+  - `GrandmereRender --prereglages <folder>` renders one phrase per factory preset. It also checks that
+    a saved patch comes back identical, and that booby-trapped files, a runaway patch loop and a
+    damaged project don't break anything;
+  - `GrandmereRender --calage` checks the filter against the simulated circuit.
+- **`GrandmereBancUI`** (target `GrandmereBancUI`) times how long the panel takes to draw.
+- **`docs/spice/`** holds the SPICE simulations of the original circuits (ngspice 47).
 
-## Licence
+## Report a problem
 
-Grand-mère est publié sous licence **GNU AGPL v3** (voir [LICENSE](LICENSE)). Il est construit
-avec [JUCE](https://juce.com), utilisé ici sous cette même licence.
+[Open an issue](https://github.com/analogue-touch/grandmere/issues/new/choose). The form asks for the
+plugin version, your host and Windows version, and what you did. A short audio clip or a saved preset
+helps a lot. Questions and ideas are welcome there too.
 
-La police de la façade est **Silkscreen**, de Jason Kottke, sous licence SIL Open Font License 1.1
-(voir [ressources/Silkscreen-OFL.txt](ressources/Silkscreen-OFL.txt)).
+## License
 
-Les noms de marques cités dans le papier de recherche appartiennent à leurs détenteurs. Grand-mère
-n'est ni lié à ces fabricants, ni approuvé par eux.
+Grand-mère is free software under the **GNU AGPL v3** ([LICENSE](LICENSE)): you can use it, study it,
+change it and share it, as long as what you share stays under the same license, with its source. It is
+built with [JUCE](https://juce.com), used here under that same license.
 
----
+The panel font is **Silkscreen**, by Jason Kottke, under the SIL Open Font License 1.1 (see
+[ressources/Silkscreen-OFL.txt](ressources/Silkscreen-OFL.txt)).
 
-Fait par Touf. Le code et la recherche ont été écrits avec l'aide d'une IA ; chaque choix de son a
-été tranché à l'oreille.
+Brand names quoted in the research paper belong to their owners. Grand-mère is not affiliated with
+those makers and not endorsed by them.
+
+## Support
+
+Grand-mère is free, with no strings attached. If you'd like to give something back, you can leave a
+tip on my Ko-fi page, "Touf - Analogue-touch". Nothing is locked behind it.
+
+## Credits
+
+Made by Touf. The code and the research were written with the help of an AI (Claude, by Anthropic); I
+decided every sound choice by ear.
+
+*Lire en français : [README.fr.md](README.fr.md)*
