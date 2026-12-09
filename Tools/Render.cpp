@@ -71,7 +71,6 @@ bool render (const juce::File& dir, const juce::String& name, double seconds,
         auto env = [] (const char* nom) { return juce::SystemStats::getEnvironmentVariable (nom, {}); };
         if (env ("GM_VCA").isNotEmpty()) p.vcaLoi = env ("GM_VCA").getIntValue();
         if (env ("GM_RESSORT_INVERSE").isNotEmpty()) p.ressortInverse = env ("GM_RESSORT_INVERSE") == "1";
-        if (env ("GM_SCIE").isNotEmpty()) p.scieArrondie = env ("GM_SCIE") == "1";
     }
     for (auto& [id, v] : params) set (p, id, v);
     if (programme >= 0) p.setCurrentProgram (programme);
@@ -264,6 +263,76 @@ int main (int argc, char** argv)
         std::printf ("%s : il manque le dossier de sortie\n", argv[1]);
         return 1;
     }
+    // Usage : GrandmereRender --episode1 <dossier> : les sons de l'épisode 1 de la série verticale
+    // (« Le chemin du son », marque/communication/scenario-grandmere-chemin-du-son.md). Un Do (MIDI 60),
+    // patch par défaut ; pour écouter une étape, sa sortie est câblée sur l'entrée du VCA en mode DRONE,
+    // ressort à 0, comme on le ferait sur la machine.
+    if (argc > 2 && juce::String (argv[1]) == "--episode1")
+    {
+        const juce::File d { juce::String (argv[2]) };
+        d.createDirectory();
+        using namespace gm;
+        const float drone = 2.0f;
+        bool oke = true;
+        // Les instants des changements (niveaux à fond, résonance à fond) tombent sur les mots de la voix off :
+        // voir PLANS dans marque/motion-episode1/episode1.html et outils/preparer.py.
+        // 1 · l'oscillateur 1 seul, tenu
+        oke &= render (d, "e1-1-oscillateur", 10.5, { { "vcaMode", drone }, { "reverb", 0.0f } },
+                       { { 0.0, 10.4, 60, 0.9f } }, {}, { { Osc1WaveOut, VcaIn } });
+        // 2 · la sortie du mixeur ; à 5,4 s (« si je pousse les niveaux »), les deux niveaux à fond 1,6 s
+        oke &= render (d, "e1-2-mixeur", 10.5, { { "vcaMode", drone }, { "reverb", 0.0f } },
+                       { { 0.0, 10.4, 60, 0.9f } },
+                       { { 5.4, "mix1", 10.0f }, { 5.4, "mix2", 10.0f }, { 7.0, "mix1", 5.0f }, { 7.0, "mix2", 5.0f } },
+                       { { MixOut, VcaIn } });
+        // 3 · la sortie du filtre : l'enveloppe l'ouvre à chaque note ; à 7,6 s (« résonance à fond »), résonance à 10
+        oke &= render (d, "e1-3-filtre", 12.5, { { "vcaMode", drone }, { "reverb", 0.0f } },
+                       { { 0.3, 1.8, 60, 0.9f }, { 2.5, 4.0, 60, 0.9f }, { 4.7, 6.2, 60, 0.9f }, { 6.9, 12.4, 60, 0.9f } },
+                       { { 7.6, "res", 10.0f } }, { { FiltOut, VcaIn } });
+        // 4 · le patch par défaut sans ressort : l'enveloppe commande le VCA
+        oke &= render (d, "e1-4-vca", 12.5, { { "reverb", 0.0f } },
+                       { { 0.3, 1.9, 60, 0.9f }, { 2.9, 4.5, 60, 0.9f }, { 5.5, 7.1, 60, 0.9f }, { 8.1, 9.7, 60, 0.9f } });
+        // 4 bis · deux formes d'enveloppe (« une note qui tombe comme un piano, ou qui monte doucement comme un violon »)
+        oke &= render (d, "e1-4-piano", 3.0, { { "reverb", 0.0f }, { "attack", 0.005f }, { "decay", 1.0f },
+                                               { "sustain", 0.0f }, { "release", 0.8f } },
+                       { { 0.2, 1.6, 60, 0.9f } });
+        oke &= render (d, "e1-4-violon", 3.0, { { "reverb", 0.0f }, { "attack", 0.9f }, { "decay", 0.5f },
+                                                { "sustain", 8.0f }, { "release", 0.5f } },
+                       { { 0.2, 2.0, 60, 0.9f } });
+        // 5 · le patch par défaut complet, avec le ressort
+        oke &= render (d, "e1-5-complet", 6.0, {}, { { 0.2, 1.7, 60, 0.9f } });
+
+        // La façade dans chaque état du patch, pour que l'image montre ce que dit la voix
+        auto capture = [&d] (GrandmereProcessor& q, const char* nom)
+        {
+            std::unique_ptr<juce::AudioProcessorEditor> ed (q.createEditor());
+            auto img = ed->createComponentSnapshot (ed->getLocalBounds(), true, 1.0f);
+            juce::FileOutputStream os (d.getChildFile (nom));
+            os.setPosition (0); os.truncate();
+            juce::PNGImageFormat().writeImageToStream (img, os);
+        };
+        struct Etat { const char* nom; std::vector<std::pair<const char*, float>> params; std::vector<Cable> cables; bool touche; };
+        const std::vector<Etat> etats {
+            { "facade-defaut.png",    {}, {}, false },
+            { "facade-defaut-do.png", {}, {}, true },
+            { "facade-osc.png",       { { "vcaMode", drone }, { "reverb", 0.0f } }, { { Osc1WaveOut, VcaIn } }, true },
+            { "facade-mix.png",       { { "vcaMode", drone }, { "reverb", 0.0f } }, { { MixOut, VcaIn } }, true },
+            { "facade-mix-fond.png",  { { "vcaMode", drone }, { "reverb", 0.0f }, { "mix1", 10.0f }, { "mix2", 10.0f } }, { { MixOut, VcaIn } }, true },
+            { "facade-filt.png",      { { "vcaMode", drone }, { "reverb", 0.0f } }, { { FiltOut, VcaIn } }, false },
+            { "facade-filt-res.png",  { { "vcaMode", drone }, { "reverb", 0.0f }, { "res", 10.0f } }, { { FiltOut, VcaIn } }, true },
+            { "facade-vca.png",       { { "reverb", 0.0f } }, {}, false },
+            { "facade-piano.png",     { { "reverb", 0.0f }, { "attack", 0.005f }, { "decay", 1.0f }, { "sustain", 0.0f }, { "release", 0.8f } }, {}, true },
+            { "facade-violon.png",    { { "reverb", 0.0f }, { "attack", 0.9f }, { "decay", 0.5f }, { "sustain", 8.0f }, { "release", 0.5f } }, {}, true },
+        };
+        for (auto& e : etats)
+        {
+            GrandmereProcessor q;
+            for (auto& [id, v] : e.params) set (q, id, v);
+            q.setCables (e.cables);
+            if (e.touche) q.keyboardState.noteOn (1, 60, 0.8f);
+            capture (q, e.nom);
+        }
+        return oke ? 0 : 1;
+    }
     if (argc > 2 && juce::String (argv[1]) == "--prereglages")
     {
         const juce::File d { juce::String (argv[2]) };
@@ -367,6 +436,28 @@ int main (int argc, char** argv)
         std::printf (okp ? "OK\n" : "PROBLEME\n");
         return okp ? 0 : 1;
     }
+    // Usage : GrandmereRender --oscillateurs <dossier> : chaque forme de l'osc 1 seule, filtre ouvert,
+    // une phrase sur quatre octaves, puis le patch « deux scies »
+    if (argc > 2 && juce::String (argv[1]) == "--oscillateurs")
+    {
+        const juce::File d { juce::String (argv[2]) };
+        d.createDirectory();
+        std::vector<Note> phrase;
+        const int ns[] = { 36, 43, 48, 55, 60, 67, 72, 79, 84 };
+        for (int i = 0; i < 9; ++i) phrase.push_back ({ i * 0.5, i * 0.5 + 0.42, ns[i], 0.9f });
+        const char* noms[] = { "1-triangle", "2-scie", "3-carre", "4-impulsion" };
+        bool oko = true;
+        for (int w = 0; w < 4; ++w)
+            oko &= render (d, noms[w], 5.0, { { "osc1Wave", (float) w }, { "mix1", 6.0f }, { "mix2", 0.0f }, { "cutoff", 12000.0f },
+                                              { "res", 0.0f }, { "envAmt", 0.0f }, { "sustain", 10.0f }, { "reverb", 0.0f } }, phrase);
+        std::vector<Note> basse;
+        const int sb[] = { 38, 38, 50, 38, 41, 38, 45, 43 };
+        for (int i = 0; i < 16; ++i) basse.push_back ({ i * 0.25, i * 0.25 + 0.18, sb[i % 8], 0.9f });
+        oko &= render (d, "5-basse-deux-scies", 4.5, { { "mix1", 8.0f }, { "mix2", 8.0f }, { "cutoff", 500.0f }, { "res", 3.0f },
+                                                       { "envAmt", 5.0f }, { "decay", 0.25f }, { "sustain", 2.0f }, { "reverb", 0.0f } }, basse);
+        return oko ? 0 : 1;
+    }
+
     const juce::File dir (argc > 1 ? juce::String (argv[1]) : juce::File::getCurrentWorkingDirectory().getFullPathName());
     dir.createDirectory();
 
