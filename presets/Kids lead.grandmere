@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<PREREGLAGE_GRANDMERE version="1" nom="Kids lead">
+  <PARAM id="osc1Oct" valeur="3.0"/>
+  <PARAM id="osc1Wave" valeur="2.0"/>
+  <PARAM id="sync" valeur="1.0"/>
+  <PARAM id="osc2Oct" valeur="2.0"/>
+  <PARAM id="osc2Wave" valeur="3.0"/>
+  <PARAM id="osc2Freq" valeur="0.0"/>
+  <PARAM id="mix1" valeur="10.0"/>
+  <PARAM id="mix2" valeur="6.0"/>
+  <PARAM id="mixN" valeur="0.0"/>
+  <PARAM id="cutoff" valeur="2380.894287109375"/>
+  <PARAM id="res" valeur="10.0"/>
+  <PARAM id="envAmt" valeur="0.0"/>
+  <PARAM id="kbdTrack" valeur="2.0"/>
+  <PARAM id="attack" valeur="0.001000000047497451"/>
+  <PARAM id="decay" valeur="0.002000000094994903"/>
+  <PARAM id="sustain" valeur="10.0"/>
+  <PARAM id="release" valeur="0.002000000094994903"/>
+  <PARAM id="vcaMode" valeur="0.0"/>
+  <PARAM id="reverb" valeur="0.1200000122189522"/>
+  <PARAM id="volume" valeur="6.880000114440918"/>
+  <PARAM id="lfoRate" valeur="4.177705764770508"/>
+  <PARAM id="lfoWave" valeur="0.0"/>
+  <PARAM id="pitchAmt" valeur="1.0"/>
+  <PARAM id="cutoffAmt" valeur="0.0"/>
+  <PARAM id="pwAmt" valeur="0.0"/>
+  <PARAM id="modWheel" valeur="10.0"/>
+  <PARAM id="hpfFreq" valeur="200.0000152587891"/>
+  <PARAM id="att" valeur="0.0"/>
+  <PARAM id="arpSync" valeur="1.0"/>
+  <PARAM id="arpHz" valeur="3.999999761581421"/>
+  <PARAM id="arpDiv" valeur="6.0"/>
+  <PARAM id="arpMode" valeur="0.0"/>
+  <PARAM id="arpDir" valeur="0.0"/>
+  <PARAM id="arpOct" valeur="0.0"/>
+  <PARAM id="glide" valeur="0.0"/>
+  <PARAM id="legatoGlide" valeur="0.0"/>
+  <PARAM id="bendRange" valeur="2.0"/>
+  <PARAM id="fineTune" valeur="0.0"/>
+  <PARAM id="osc2Range" valeur="7.0"/>
+  <CABLES></CABLES>
+</PREREGLAGE_GRANDMERE>
